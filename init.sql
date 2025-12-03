@@ -1,0 +1,7 @@
+CREATE DATABASE lego_db;
+\c lego_db
+CREATE SCHEMA auth;
+CREATE SCHEMA figure;
+DROP SCHEMA public;
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA figure;
