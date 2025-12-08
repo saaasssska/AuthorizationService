@@ -1,71 +1,55 @@
-from logging.config import fileConfig
 import os
+import sys
+from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool, text
 from alembic import context
-from app.models import associations, user_model, permissions_model
+from sqlalchemy import engine_from_config, pool
 
-# Подключаем Base с MetaData(schema='auth')
-from app.core.db import Base
+from dotenv import load_dotenv
 
-# Alembic Config и URL
+load_dotenv()
+
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+from AuthorizationService.app.models.user import Base
+
 config = context.config
-POSTGRES = {
-    "user": os.getenv("POSTGRES_USER", "postgres"),
-    "password": os.getenv("POSTGRES_PASSWORD", "password"),
-    "host": os.getenv("POSTGRES_HOST", "localhost"),
-    "port": os.getenv("POSTGRES_PORT", "5432"),
-    "db": os.getenv("POSTGRES_DB", "your_db"),
-}
-config.set_main_option(
-    "sqlalchemy.url",
-    f"postgresql+psycopg2://{POSTGRES['user']}:{POSTGRES['password']}"
-    f"@{POSTGRES['host']}:{POSTGRES['port']}/{POSTGRES['db']}"
-)
 
-# Logging
-if config.config_file_name:
+# подменяем URL на тот же, что в приложении
+database_url = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://postgres:5176565195@localhost:5432/fastapi_project",
+)
+config.set_main_option("sqlalchemy.url", database_url)
+
+if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Metadata вашей схемы
-target_metadata = Base.metadata
-SCHEMA = target_metadata.schema  # 'auth'
+target_metadata = Base.metadata  # метаданные всех моделей
 
-# Функция-фильтр: пропускаем только объекты из auth (и public по умолчанию)
-def include_object(obj, name, type_, reflected, compare_to):
-    schema = getattr(obj, 'schema', None)
-    # Пропускаем только если это либо auth, либо без схемы (public)
-    return schema in (None, SCHEMA)
-
-def run_migrations_offline():
+def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        include_schemas=True,           # Inspector читает все, но фильтруем ниже.
-        version_table_schema=SCHEMA,
-        default_schema_name=SCHEMA,
-        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
 
-def run_migrations_online():
+def run_migrations_online() -> None:
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    with connectable.connect() as conn:
+
+    with connectable.connect() as connection:
         context.configure(
-            connection=conn,
+            connection=connection,
             target_metadata=target_metadata,
-            include_schemas=True,
-            version_table_schema=SCHEMA,
-            default_schema_name=SCHEMA,
-            include_object=include_object,
         )
         with context.begin_transaction():
             context.run_migrations()

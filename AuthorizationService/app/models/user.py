@@ -1,22 +1,29 @@
-from sqlalchemy import Column, Integer, String, Boolean, BigInteger
-from sqlalchemy.orm import relationship, declarative_base
+from typing import Optional
+from sqlalchemy import BigInteger, Boolean, Column, Integer, String
+from sqlalchemy.ext.declarative import declarative_base
+from pydantic import BaseModel, ConfigDict
 
 Base = declarative_base()
 
-class User(Base):
+# SQLAlchemy ORM модель (БД)
+class UserORM(Base):
     __tablename__ = "users"
-    __table_args__ = {'schema': 'auth'}
-
     id = Column(Integer, primary_key=True, index=True)
-    chat_id = Column(BigInteger, unique=True, index=True, nullable=False)
-    name = Column(String, index=True, nullable=True)
-    username = Column(String, index=True, nullable=True)
-    telegram_username = Column(String, nullable=True)
-    is_deleted = Column(Boolean, default=False, nullable=False)
+    chat_id = Column(BigInteger, unique=True, index=True)
+    name = Column(String)
+    username = Column(String, unique=True, index=True)
+    is_deleted = Column(Boolean, default=False)
 
-    # Relationships
-    permission_groups = relationship(
-        "PermissionGroup",
-        secondary="auth.user_permission_group",
-        back_populates="users"
-    )
+# Pydantic модели (API)
+class UserCreate(BaseModel):
+    chat_id: int
+    name: Optional[str] = None
+    username: Optional[str] = None
+
+class UserResponse(BaseModel):
+    id: int
+    chat_id: int
+    name: Optional[str]
+    username: Optional[str]
+    is_deleted: bool
+    model_config = ConfigDict(from_attributes=True)
