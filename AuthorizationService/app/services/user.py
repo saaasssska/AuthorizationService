@@ -1,24 +1,15 @@
 from typing import Optional
-
+from AuthorizationService.app.models.user import UserORM, UserResponse, UserCreate
 from AuthorizationService.app.crud.user import UserRepository
-from AuthorizationService.app.models.user import User
-
 
 class UserService:
-    def __init__(self, user_repo: UserRepository):
-        self.user_repo = user_repo
+    def __init__(self, repo: UserRepository):
+        self.repo = repo
 
-    async def create(self, user_data: User) -> User:
-        existing = await self.user_repo.get_by_chat_id(user_data.chat_id)
-        if existing:
-            raise ValueError("User with this chat_id already exists")
+    async def get_user_by_chat_id(self, chat_id: int) -> Optional[UserResponse]:
+        user = await self.repo.get_by_chat_id(chat_id)
+        return UserResponse.model_validate(user) if user else None
 
-        user_dict = user_data.model_dump(by_alias=False)
-        db_user = await self.user_repo.create(user_dict)
-        return User.model_validate(db_user)
-
-    async def get_user_by_chat_id(self, user_id: int) -> Optional[User]:
-        db_user = await self.user_repo.get_by_chat_id(user_id)
-        if not db_user:
-            return None
-        return User.model_validate(db_user)
+    async def create(self, user_data: UserCreate) -> UserResponse:
+        user = await self.repo.create(user_data)
+        return UserResponse.model_validate(user)
